@@ -1,0 +1,4 @@
+preset: qwen4_35b_a3b
+adapter_path: outputs/qwen4_35b_a3b/sft/adapter
+output_dir: outputs/qwen4_35b_a3b/sft_merged
+# chat_template_file: path/to/tokenizer-compat/chat_template.jinja   # only if the tokenizer ships no template

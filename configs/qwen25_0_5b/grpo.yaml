@@ -1,0 +1,9 @@
+preset: qwen25_0_5b
+init_from: outputs/qwen25_0_5b/sft/merged
+train_file: outputs/qwen25_0_5b/data/sft_train.jsonl
+eval_file: data/eval/custom_eval.jsonl
+output_dir: outputs/qwen25_0_5b/grpo
+beta: 0.04
+lr: 1.0e-6
+epochs: 1
+seed: 42

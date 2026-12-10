@@ -1,0 +1,23 @@
+[project]
+name = "llmpt"
+version = "0.1.0"
+description = "Reproducible LLM post-training pipeline: SFT -> DPO -> eval gate -> quantise -> release"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-xdist",
+    "ruff",
+    "lm_eval",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "integration: tests that need real libraries, network, GPU, or compiled binaries; not run by the gating CI job",
+]

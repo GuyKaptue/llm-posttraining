@@ -1,0 +1,69 @@
+# Outputs and generated artifacts (rebuilt from notebooks)
+outputs/
+releases/
+data/processed/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Jupyter
+.ipynb_checkpoints/
+.ipynb_checkpoints
+.checkpoints/
+
+# Model weights (large binary files)
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+*.pth
+
+# Secrets and environment
+.env
+.env.example
+.env.local
+*.secret
+*.key
+*.pem
+
+# Virtual environments
+.venv/
+venv/
+.env/
+
+# IDE and editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Python packaging
+*.egg-info/
+*.egg
+build/
+dist/
+*.egg-link
+
+# Caching / linting
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Tooling
+.andromity/
+.ropeproject/
+
+# OS
+Thumbs.db
+ehthumbs.db

@@ -1,0 +1,11 @@
+model_path: outputs/qwen25_0_5b/dpo/merged
+served_name: aerospace-llm
+dtype: bfloat16
+max_model_len: 2048
+host: 0.0.0.0
+port: 8000
+tensor_parallel_size: 1
+gpu_memory_utilization: 0.85
+trust_remote_code: false
+# quantization: awq
+dry_run: false

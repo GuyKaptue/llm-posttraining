@@ -1,0 +1,5 @@
+# Extra requirements for the qwen4_35b_a3b preset (on top of requirements.txt)
+tiktoken            # needed by the Qwen4 reference tokenizer (trust_remote_code=True)
+bitsandbytes>=0.43  # 4-bit QLoRA (Linux + NVIDIA GPU)
+huggingface_hub
+# Use the newest transformers (or the version named on the Qwen4-35B-A3B model card): `qwen4_moe` is a new architecture.

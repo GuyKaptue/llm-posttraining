@@ -1,0 +1,8 @@
+preset: llama32_1b
+model_path: outputs/llama32_1b/dpo/merged
+eval_report: outputs/llama32_1b/eval/report.json
+quant_report: outputs/llama32_1b/quantised/parity.json
+release_dir: releases
+model_name: Llama-aviation-qa-1b
+version: 0.1.0
+license_file: licenses/LLAMA_3_2_LICENSE.txt

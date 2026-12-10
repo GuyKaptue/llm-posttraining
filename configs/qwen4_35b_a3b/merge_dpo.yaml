@@ -1,0 +1,3 @@
+preset: qwen4_35b_a3b
+adapter_path: outputs/qwen4_35b_a3b/dpo/adapter
+output_dir: outputs/qwen4_35b_a3b/dpo_merged

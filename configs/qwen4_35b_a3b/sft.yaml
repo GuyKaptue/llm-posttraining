@@ -1,0 +1,7 @@
+preset: qwen4_35b_a3b
+train_file: data/processed/sft_train.jsonl
+output_dir: outputs/qwen4_35b_a3b/sft
+seed: 42
+max_seq_length: 1024
+lora: {r: 16, alpha: 32, dropout: 0.05}
+train: {epochs: 2, batch_size: 1, grad_accum: 16, lr: 1.0e-4, warmup_ratio: 0.05, bf16: true, logging_steps: 5, gradient_checkpointing: true}

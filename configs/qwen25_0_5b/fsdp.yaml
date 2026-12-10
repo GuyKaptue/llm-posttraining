@@ -1,0 +1,6 @@
+output_dir: outputs/qwen25_0_5b/fsdp
+sft_config: configs/qwen25_0_5b/sft_fsdp.yaml
+sharding: FULL_SHARD
+transformer_layer_cls: ["Qwen2DecoderLayer"]
+activation_checkpointing: true
+nproc_per_node: 2

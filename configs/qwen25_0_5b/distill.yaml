@@ -1,0 +1,23 @@
+teacher_preset: qwen25_7b
+teacher_path: Qwen/Qwen2.5-7B-Instruct
+student_preset: qwen25_0_5b
+student_base: Qwen/Qwen2.5-0.5B-Instruct
+prompts_file: data/eval/custom_eval.jsonl
+min_score: 4
+distill_out: outputs/qwen25_0_5b/distill/sft_distill.jsonl
+sft_config:
+  output_dir: outputs/qwen25_0_5b/sft_distilled
+  train:
+    epochs: 1
+    batch_size: 1
+    grad_accum: 8
+    lr: 2.0e-4
+    warmup_ratio: 0.03
+    logging_steps: 10
+    bf16: true
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+  max_seq_length: 1024
+  seed: 42

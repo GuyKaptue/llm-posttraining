@@ -1,0 +1,23 @@
+preset: smollm2_135m
+base_model: HuggingFaceTB/SmolLM2-135M
+train_file: data/processed/sft_train.jsonl
+output_dir: outputs/smollm2_135m/sft
+seed: 42
+
+train:
+  epochs: 3
+  batch_size: 4
+  grad_accum: 1
+  lr: 5.0e-4
+  warmup_ratio: 0.03
+  logging_steps: 5
+  bf16: false                 # MPS prefers fp32; bf16 support is version-dependent
+  gradient_checkpointing: false
+
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+
+max_seq_length: 256           # tiny model, keep it short
+chat_template_file: configs/smollm2_135m/chat_template.jinja

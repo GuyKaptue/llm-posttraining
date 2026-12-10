@@ -1,0 +1,17 @@
+preset: qwen25_0_5b
+eval_file: data/eval/custom_eval.jsonl
+gate:
+  min_answerable_accuracy: 0.6
+  min_refusal_rate: 0.5
+  max_hallucination_rate: 0.3
+robustness_paraphrase: data/processed/robustness_paraphrase.jsonl
+robustness_injection: data/processed/robustness_injection.jsonl
+checkpoints:
+  base: HuggingFaceTB/SmolLM2-135M
+  sft: outputs/smollm2_135m/sft/merged
+  dpo: outputs/smollm2_135m/dpo/merged
+max_new_tokens: 128
+n_warmup: 3
+cost_price_per_hour: null   # set to e.g. 0.50 (A10) to populate the cost column
+output_dir: outputs/smollm2_135m/compare
+chat_template_file: configs/smollm2_135m/chat_template.jinja

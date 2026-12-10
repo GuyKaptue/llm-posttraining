@@ -1,0 +1,8 @@
+preset: smollm2_135m
+eval_file: data/eval/custom_eval.jsonl
+baseline_path: HuggingFaceTB/SmolLM2-135M
+final_path: outputs/smollm2_135m/dpo/merged
+output_dir: outputs/smollm2_135m/impact
+max_new_tokens: 128
+cost_price_per_hour: null       # no GPU cost at home; leave null
+chat_template_file: configs/smollm2_135m/chat_template.jinja

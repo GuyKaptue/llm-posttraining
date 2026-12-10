@@ -1,0 +1,8 @@
+preset: smollm2_135m
+model_path: outputs/smollm2_135m/dpo/merged
+eval_file: data/eval/custom_eval.jsonl
+output_dir: outputs/smollm2_135m/quantised
+parity:
+  top_k: 5
+  min_top_k_overlap: 0.6
+chat_template_file: configs/smollm2_135m/chat_template.jinja

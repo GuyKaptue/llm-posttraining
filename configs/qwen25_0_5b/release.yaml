@@ -1,0 +1,8 @@
+preset: qwen25_0_5b
+model_path: outputs/qwen25_0_5b/dpo/merged
+eval_report: outputs/qwen25_0_5b/eval/report.json
+quant_report: outputs/qwen25_0_5b/quantised/parity.json
+release_dir: releases
+model_name: aerospace-qa-0.5b
+version: 0.1.0
+

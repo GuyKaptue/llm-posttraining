@@ -1,0 +1,8 @@
+preset: qwen4_35b_a3b
+model_path: outputs/qwen4_35b_a3b/dpo_merged
+eval_report: outputs/qwen4_35b_a3b/eval/report.json
+quant_report: outputs/qwen4_35b_a3b/quantised/parity.json
+release_dir: releases
+model_name: aviation-qa-qwen4-35b-a3b
+version: 0.1.0
+

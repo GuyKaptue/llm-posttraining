@@ -1,0 +1,9 @@
+preset: qwen4_35b_a3b
+init_from: outputs/qwen4_35b_a3b/sft_merged
+train_file: data/processed/dpo_train.jsonl
+output_dir: outputs/qwen4_35b_a3b/dpo
+seed: 42
+max_length: 1024
+beta: 0.1
+lora: {r: 16, alpha: 32, dropout: 0.05}
+train: {epochs: 1, batch_size: 1, grad_accum: 16, lr: 5.0e-6, warmup_ratio: 0.1, bf16: true, logging_steps: 5, gradient_checkpointing: true}

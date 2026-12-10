@@ -1,0 +1,64 @@
+"""Stage 3: preference alignment with DPO (TRL). Starts from `init_from`.
+
+Exposes `run(cfg)` and `main()` for programmatic use.
+"""
+from pathlib import Path
+
+from .config import cli_config, warmup_kwargs
+from .models import get_preset, load_model, load_tokenizer, render_dpo, save_result
+
+_FSDP_KEYS = ("fsdp", "fsdp_config", "deepspeed")
+
+
+def run(cfg):
+    import torch
+    from datasets import load_dataset
+    from peft import LoraConfig
+    from transformers import set_seed
+    from trl import DPOConfig, DPOTrainer
+
+    preset, t, l = get_preset(cfg), cfg["train"], cfg["lora"]
+    set_seed(cfg["seed"])
+    tok = load_tokenizer(preset, cfg["init_from"], cfg.get("chat_template_file"))
+    model = load_model(preset, cfg["init_from"], prefer_bf16=t.get("bf16", False))
+    ds = render_dpo(load_dataset("json", data_files=cfg["train_file"], split="train"), tok, preset)
+    peft_cfg = LoraConfig(
+        r=l["r"], lora_alpha=l["alpha"], lora_dropout=l["dropout"],
+        target_modules=l.get("target_modules", preset.lora_targets),
+        task_type="CAUSAL_LM",
+    )
+    from .models import device_kind
+    kind = device_kind()
+    cuda = kind == "cuda"
+    extra = {k: cfg[k] for k in _FSDP_KEYS if k in cfg}
+    args = DPOConfig(
+        output_dir=cfg["output_dir"], num_train_epochs=t["epochs"],
+        per_device_train_batch_size=t["batch_size"],
+        gradient_accumulation_steps=t["grad_accum"],
+        learning_rate=t["lr"], **warmup_kwargs(DPOConfig, t["warmup_ratio"]),
+        fp16=t.get("fp16", False) and cuda, bf16=t.get("bf16", False) and cuda,
+        use_cpu=(kind == "cpu"),
+        gradient_checkpointing=t.get("gradient_checkpointing", False),
+        logging_steps=t["logging_steps"], seed=cfg["seed"], save_strategy="no",
+        beta=cfg["beta"], max_length=cfg["max_length"], report_to="none",
+        **extra,
+    )
+    trainer = DPOTrainer(model=model, args=args, train_dataset=ds,
+                         processing_class=tok, peft_config=peft_cfg)
+    trainer.train()
+    out = save_result(trainer, tok, Path(cfg["output_dir"]), preset)
+    try:
+        from .mlflow_log import log_run
+        log_run(cfg, "dpo", {"train_loss": float(getattr(trainer.state, "log_history", [{}])[-1].get("loss", 0.0))}, [str(out)])
+    except Exception:
+        pass
+    return out
+
+
+def main():
+    cfg = cli_config("DPO")
+    run(cfg)
+
+
+if __name__ == "__main__":
+    main()

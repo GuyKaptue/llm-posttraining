@@ -1,0 +1,9 @@
+preset: qwen25_0_5b
+init_from: outputs/qwen25_0_5b/sft/merged
+train_file: data/processed/dpo_train.jsonl
+output_dir: outputs/qwen25_0_5b/dpo
+seed: 42
+max_length: 512
+beta: 0.1
+lora: {r: 16, alpha: 32, dropout: 0.05}
+train: {epochs: 1, batch_size: 2, grad_accum: 8, lr: 5.0e-6, warmup_ratio: 0.1, fp16: true, logging_steps: 5}

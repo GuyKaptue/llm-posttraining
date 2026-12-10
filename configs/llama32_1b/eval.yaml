@@ -1,0 +1,9 @@
+preset: llama32_1b
+model_path: outputs/llama32_1b/dpo/merged
+eval_file: data/eval/custom_eval.jsonl
+output_file: outputs/llama32_1b/eval/report.json
+max_new_tokens: 128
+gate:
+  min_answerable_accuracy: 0.6
+  min_refusal_rate: 0.5
+  max_hallucination_rate: 0.3

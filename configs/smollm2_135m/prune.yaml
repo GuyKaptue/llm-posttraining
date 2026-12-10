@@ -1,0 +1,7 @@
+preset: smollm2_135m
+model_path: outputs/smollm2_135m/dpo/merged
+eval_file: data/eval/custom_eval.jsonl
+output_dir: outputs/smollm2_135m/prune
+target_modules: ["q_proj", "k_proj", "v_proj", "o_proj"]
+amounts: [0.10, 0.20, 0.30]     # 3-point sweep, faster than 4
+chat_template_file: configs/smollm2_135m/chat_template.jinja

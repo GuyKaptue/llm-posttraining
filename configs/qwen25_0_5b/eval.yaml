@@ -1,0 +1,13 @@
+preset: qwen25_0_5b
+model_path: outputs/qwen25_0_5b/dpo/merged
+eval_file: data/eval/custom_eval.jsonl
+output_file: outputs/qwen25_0_5b/eval/report.json
+max_new_tokens: 128
+# Gate calibrated for n=50 eval rows (35 answerable, 15 unanswerable).
+# Nominal thresholds unchanged from the n=10 set; with larger n they are
+# statistically more stable (SE ~0.07 at p=0.5 vs ~0.16 at n=10). Do not
+# lower thresholds to pass a run; recalibrate only with documented rationale.
+gate:
+  min_answerable_accuracy: 0.6
+  min_refusal_rate: 0.5
+  max_hallucination_rate: 0.3

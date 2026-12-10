@@ -1,0 +1,13 @@
+preset: smollm2_135m
+model_path: outputs/smollm2_135m/dpo/merged
+eval_file: data/eval/custom_eval.jsonl
+output_file: outputs/smollm2_135m/eval/report.json
+max_new_tokens: 128
+
+# Same thresholds as qwen25_0_5b — DO NOT lower to make a toy model pass.
+# If the gate fails on 135M, that is the honest result to record.
+gate:
+  min_answerable_accuracy: 0.6
+  min_refusal_rate: 0.5
+  max_hallucination_rate: 0.3
+chat_template_file: configs/smollm2_135m/chat_template.jinja

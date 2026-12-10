@@ -1,0 +1,5 @@
+preset: qwen25_0_5b
+model_path: outputs/qwen25_0_5b/dpo/merged
+output_dir: outputs/qwen25_0_5b/quantised
+eval_file: data/eval/custom_eval.jsonl
+parity: {top_k: 5, min_top_k_overlap: 0.6}

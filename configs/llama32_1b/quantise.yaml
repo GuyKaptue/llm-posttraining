@@ -1,0 +1,5 @@
+preset: llama32_1b
+model_path: outputs/llama32_1b/dpo/merged
+output_dir: outputs/llama32_1b/quantised
+eval_file: data/eval/custom_eval.jsonl
+parity: {top_k: 5, min_top_k_overlap: 0.6}

@@ -1,0 +1,58 @@
+# Git and version control
+.git
+.gitignore
+.dockerignore
+
+# Secrets
+.env
+.env.example
+.env.local
+*.secret
+*.key
+*.pem
+
+# Python caches and bytecode
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv
+venv
+.env
+
+# Outputs and generated artifacts (rebuilt at runtime)
+outputs
+runs
+releases
+data/processed
+
+# Caches
+.mypy_cache
+.pytest_cache
+.coverage
+htmlcov
+
+# Development-only (not needed in container)
+notebooks
+tests
+scripts
+docs
+configs
+deployment/Dockerfile
+deployment/README.md
+deployment/.dockerignore
+deployment/.gitignore
+
+# Licenses and packaging
+LICENSE
+*.egg-info
+*.egg
+build
+dist
+*.egg-link
+
+# OS
+.DS_Store
+Thumbs.db

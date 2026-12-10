@@ -1,0 +1,5 @@
+model_path: outputs/qwen25_0_5b/sft/merged
+tasks: [gsm8k, hellaswag]
+batch_size: auto
+dtype: bfloat16
+output_dir: outputs/qwen25_0_5b/lm_eval

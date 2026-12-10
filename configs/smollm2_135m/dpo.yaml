@@ -1,0 +1,22 @@
+preset: smollm2_135m
+init_from: outputs/smollm2_135m/sft/merged
+train_file: data/processed/dpo_train.jsonl
+output_dir: outputs/smollm2_135m/dpo
+seed: 42
+beta: 0.1
+max_length: 256
+
+train:
+  epochs: 2
+  batch_size: 2
+  grad_accum: 2
+  lr: 5.0e-6
+  warmup_ratio: 0.03
+  logging_steps: 5
+  bf16: false
+
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.05
+chat_template_file: configs/smollm2_135m/chat_template.jinja

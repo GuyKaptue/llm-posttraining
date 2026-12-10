@@ -1,0 +1,25 @@
+# Multi-GPU SFT config (FSDP). Config-validated; not executed as multi-GPU in this repo state.
+preset: qwen25_0_5b
+base_model: Qwen/Qwen2.5-0.5B-Instruct
+train_file: data/processed/sft_train.jsonl
+output_dir: outputs/qwen25_0_5b/sft_fsdp
+seed: 42
+train:
+  epochs: 3
+  batch_size: 2
+  grad_accum: 4
+  lr: 2.0e-4
+  warmup_ratio: 0.03
+  logging_steps: 5
+  bf16: true
+  gradient_checkpointing: true
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+max_seq_length: 512
+fsdp: full_shard auto_wrap
+fsdp_config:
+  activation_checkpointing: true
+  min_num_params: 1000000
+  transformer_layer_cls_to_wrap: ["Qwen2DecoderLayer"]

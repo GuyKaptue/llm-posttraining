@@ -1,0 +1,4 @@
+model_path: outputs/qwen25_0_5b/sft/merged
+output_dir: outputs/qwen25_0_5b/pruned
+amount: 0.1
+target_modules: [q_proj, k_proj, v_proj, o_proj]

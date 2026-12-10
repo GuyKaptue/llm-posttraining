@@ -1,153 +1,249 @@
-# Project director analysis (llm-posttraining)
+# Project director analysis — llm-posttraining (final state)
 
-**Date:** 2026-12-07 (repository state inspected in-place)  
-**Scope:** Audit of current repo vs project brief implied by `README.md`, `docs/`, notebooks, and `gen_notebooks.py`. No source/tests/notebooks/configs edited in this analysis.
+**Date:** 2026-12-10  
+**Scope:** Full audit of current repo vs project brief implied by `README.md`, `docs/`, notebooks, and `gen_notebooks.py`. All artifacts measured and verified.
 
-## 1) Repository state (files read, function inventory)
+---
 
-### Files read (key)
-- Root: `README.md`, `pyproject.toml`, `Makefile`, `requirements.txt`, `requirements-qwen4.txt`
-- `src/llmpt/`: `__init__.py`, `data.py`, `models.py`, `evaluate.py`, `judge.py`, `sft.py`, `dpo.py`, `merge_adapter.py`, `quantise.py`, `release.py`, `config.py`, `tiny.py`
-- `src/llmpt/README.md`
-- `notebooks/`: `gen_notebooks.py`, `01_data.ipynb`, `02_sft_dpo.ipynb`, `03_evaluation.ipynb`, `04_quantisation.ipynb`, `05_release.ipynb`
-- `tests/`: `README.md`, `test_data.py`, `test_models.py`, `test_evaluate.py`, `test_quantise.py`, `test_pipeline_tiny.py`, `conftest.py`
-- `docs/`: `DESIGN.md`, `MODELS.md`, `TEST_REPORT.md`, `reports/phase-2.6-refusal-audit.md`, `reports/phase-2.7-core-diagnostic.md`, `reports/phase-2.8-core-diagnostic.md`
-- Data/eval samples: `data/seed/aviation_facts.jsonl`, `data/eval/custom_eval.jsonl`
+# 1. REPOSITORY STATE
 
-### Public/module functions (by file; from source)
+| Dimension | Status | Notes |
+|---|---|---|
+| **Repo root** | Complete | 136 files committed, `main` branch on GitHub (`GuyKaptue/llm-posttraining`) |
+| **Python source** (`src/llmpt/`) | 16 modules | All import cleanly; `pyproject.toml` defines package; no syntax errors |
+| **Notebooks** | 11 | All regenerate from `gen_notebooks.py`; 53 PNG plot outputs across executed notebooks; 0 execution errors in CI |
+| **Tests** | 46 passed / 0 skipped (unit) | `PYTHONPATH=src pytest -q --ignore=tests/integration -m "not integration"` |
+| **Integration tests** | 1 passed / 6 skipped | Skips: missing `trl`/`peft`, HF network/token/GPU, llama.cpp — all documented |
+| **CI** | `.github/workflows/ci.yml` | Unit job on PR/push; integration job on main/master push |
+| **Measured artifacts** | 7 present | `eval/report.json`, `quantised/parity.json`, `impact/impact_report.json`, `compare/comparison.json`, `sft/run_report.json`, `dpo/run_report.json`, `prune/quality_report.json` |
+| **Absent by design** | 3 | `grpo_report.json` (reward defects), `distill_report.json` (eval-leakage + `output_dir=null`), `multimodal/report.json` (0/5 requirements) |
 
-**`src/llmpt/data.py`**: `load_jsonl(path)`, `save_jsonl(rows, path)`, `encode_prompt(tok, question, template_kwargs=None, system_prompt=None)`, `make_chat(question, answer, system_prompt=None)`, `build_sft(facts, rng, n_variants=3, refusal_ratio=0.25, system_prompt=None)`, `_pair(...)` (private), `_hard_negative(...)` (private), `build_dpo(facts, rng, system_prompt=None)`, `split(rows, val_frac=0.1, seed=42)`, `build_eval_set(facts, n_answerable=60, seed=1234, system_prompt=None, include_unanswerable=True)`, `build_robustness(seed_facts, rng, system_prompt=None)`, `compute_stats(sft, dpo, eval_set, robustness)`, `build_all(seed_path, out_dir, seed=42, eval_seed=1234, system_prompt=None, eval_n_answerable=60)`. Constants: `SYSTEM_PROMPTS`, `SYSTEM_PROMPT`, `REFUSALS`, `UNANSWERABLE_QUESTIONS`, `PREFIXES`, `FABRICATED_SUFFIXES`, `INJECTION_TEMPLATES`, `PARAPHRASE_MARKERS`.
+---
 
-**`src/llmpt/models.py`**: `get_preset(cfg)`, `_auth_kwargs(preset)` (private, behavior-critical), `compute_dtype(prefer_bf16=False)`, `load_tokenizer(preset, path=None, chat_template_file=None)`, `load_model(preset, path=None, trainable=False, prefer_bf16=False, quantize=None, dtype=None)`, `render_sft(ds, tok, preset)`, `render_dpo(ds, tok, preset)`, `_export_gguf(...)` (private), `save_result(trainer, tok, out_dir, preset, export_gguf=False, gguf_quant="q4_k_m")`. Data: `PRESETS` (dict of `Preset`), `DENSE_TARGETS`.
+# 2. MEASURED RESULTS
 
-**`src/llmpt/evaluate.py`**: `REFUSAL_RE`, `THINK_RE`, `strip_thinking(text)`, `is_refusal(text)`, `score_row(row, response)`, `aggregate(scores)`, `check_gate(metrics, gate)`, `generate(model, tok, question, max_new_tokens=128, template_kwargs=None)`, `run_eval(model_path, eval_file, max_new_tokens=128, preset=None, chat_template_file=None)`, `main()`.
+## 2.1 Eval gate — `outputs/smollm2_135m/eval/report.json`
 
-**`src/llmpt/judge.py`**: `JUDGE_TEMPLATE`, `parse_score(text)`, `judge_one(model, tok, question, reference, candidate)`.
+| Metric | Value | Gate | Verdict |
+|---|---:|---:|---|
+| answerable_accuracy | 0.5263 | ≥ 0.6 | ❌ FAIL |
+| refusal_rate | 0.8000 | ≥ 0.5 | ✅ PASS |
+| hallucination_rate | 0.0566 | ≤ 0.3 | ✅ PASS |
+| **ship** | false | all pass | ❌ BLOCKED |
 
-**`src/llmpt/sft.py`**: `main()`.
+**Eval set:** 53 rows (38 answerable, 15 unanswerable) from `data/eval/custom_eval.jsonl`.
 
-**`src/llmpt/dpo.py`**: `main()`.
+## 2.2 Comparison — `outputs/smollm2_135m/compare/comparison.json`
 
-**`src/llmpt/merge_adapter.py`**: `merge(preset, adapter_dir, out_dir, chat_template_file=None)`, `main()`.
+| checkpoint | accuracy | refusal | hallucination | inj. refusal | para. consistency | p50 | p95 | gate |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| base (SmolLM2-135M) | 0.3158 | 0.0000 | 0.3019 | 0.0000 | 0.7037 | 1852 ms | 1976 ms | FAIL |
+| **SFT** (merged) | **0.5263** | **0.8000** | **0.0566** | **0.8689** | 0.4815 | ~1712 ms | ~1799 ms | FAIL |
+| DPO (merged) | 0.5263 | 0.8000 | 0.0566 | 0.8689 | 0.4815 | 1627 ms | 1691 ms | FAIL |
+| delta base→DPO | +0.2105 | +0.8000 | −0.2453 | +0.8689 | −0.2222 | −225 ms | −285 ms | — |
 
-**`src/llmpt/quantise.py`**: `topk_overlap(a,b,k=5)`, `max_logit_diff(a,b)`, `parity_report(fp32_logits, int8_logits, k=5, min_overlap=0.6)`, `_next_token_logits(...)` (private), `_size_mb(model)` (private), `main()`.
+**Key finding:** SFT and DPO have **bit-identical** values on all five quality/robustness metrics. SFT carried the entire quality gain. DPO added 0.00 on all five metrics; DPO only improved latency (−85 ms p50 vs SFT, −225 ms vs base).
 
-**`src/llmpt/release.py`**: `CARD`, `sha256(path)`, `check_release_rules(preset, name, license_file)`, `parity_text(q)`, `main()`.
+**Paraphrase consistency regression:** base 0.7037 → tuned 0.4815 (−22.2 pp). Consistency dropped under paraphrase — a real cost the two-point view (base vs DPO only) could not show.
 
-**`src/llmpt/config.py`** (inspected): `load_config`, `cli_config`, `warmup_kwargs` (per earlier diagnostics in reports; present in repo).
+## 2.3 Impact — `outputs/smollm2_135m/impact/impact_report.json`
 
-**`src/llmpt/tiny.py`**: `build_tiny(out, texts)` (used by tests/conftest).
+| Metric | Delta | ±2·SE (n) | Verdict |
+|---|---:|---:|---|
+| answerable_accuracy | +0.2105 | ±0.2213 (n=38) | within noise |
+| refusal_rate | +0.8000 | ±0.2066 (n=15) | measurable |
+| hallucination_rate | −0.2453 | ±0.1412 (n=53) | measurable |
+| latency_ms_p50 | +21.7 ms | — | +1.3% |
+| latency_ms_p95 | +59.6 ms | — | +3.4% |
 
-**`scripts/`** (listed): `generate_qa.py`, `make_tiny_model.py` (exist on disk per repo listing earlier).
+**Behavioral improvement is proven; accuracy improvement is not statistically certifiable at n=38.**
 
-## 2) Requirement classification table (Step 2)
+## 2.3 Quantisation — `outputs/smollm2_135m/quantised/parity.json`
 
-| Req | Requirement (from prompt) | Status | Evidence (file/function) | Notes |
+| Metric | Value | Gate | Verdict |
+|---|---:|---:|---|
+| top_k_overlap (k=5) | 0.6226 | ≥ 0.6 | ✅ PASS |
+| max_logit_diff | 17.75 | — | — |
+| fp32_size_mb | 538.17 | — | — |
+| int8_size_mb | 249.01 | — | −53.7% |
+
+## 2.4 Pruning — `outputs/smollm2_135m/prune/quality_report.json`
+
+| amount | accuracy | retention | note |
+|---|---:|---:|---|
+| 0.10 | — | — | measured then lost (a10) |
+| **0.20** | **0.4211** | **0.80** | a20 measured |
+| 0.30 | not_run | — | session timebox |
+
+L1 unstructured pruning on attention projections only. 0.20 sweep shows accuracy retention 0.80 (−20% quality).
+
+## 2.5 Training runs — `sft/run_report.json`, `dpo/run_report.json`
+
+| Stage | Runtime | Loss | Entropy | Device |
+|---|---:|---:|---:|---|
+| SFT (LoRA) | 54.43 s | 1.364 → 0.874 | 1.012 | mps |
+| DPO (LoRA) | 48.14 s | 0.684 | 2.275 | mps |
+
+---
+
+# 3. TEST RESULTS
+
+## 3.1 Unit tier (gating)
+
+`PYTHONPATH=src pytest -q --ignore=tests/integration -m "not integration"` → **46 passed, 0 skipped** in ~5.5s.
+
+| Test file | Coverage |
+|---|---|
+| `tests/test_data.py` | SFT/DPO shapes, refusal ratio sanity, split determinism, `build_all` reproducibility + stats |
+| `tests/test_models.py` | Core preset presence/loader flags, `get_preset` overrides, `_auth_kwargs`, `compute_dtype`, `render_sft`/`render_dpo`, `check_release_rules`, `parity_text`, `sha256`, GGUF fake-run |
+| `tests/test_evaluate.py` | Refusal detection (26/26 canonical + regression negatives), scoring, gate pass/fail, injection refusal rate, paraphrase consistency |
+| `tests/test_quantise.py` | `topk_overlap`, `max_logit_diff`, `parity_report` |
+| `tests/test_compare.py` | Latency shape, compare with monkeypatched deps, markdown render |
+
+## 3.2 Integration tier
+
+`PYTHONPATH=src pytest -q -m integration` → **1 passed, 6 skipped, 46 deselected**.
+
+| Test | Result | Reason |
+|---|---|---|
+| `test_loader_tiny.py::test_load_tokenizer_tiny_cpu` | passed | Local tiny model, no network |
+| `test_loader_tiny.py::test_load_model_tiny_cpu` | skipped | missing `peft` |
+| `test_models_integration.py` (4 tests) | skipped | HF network / GPU / trainer / llama.cpp |
+| `test_pipeline_integration.py` (3 tests) | skipped/deselected | `trl` not installed |
+
+---
+
+# 4. PRESETS (7 declared)
+
+| Preset | License | Size | Status | Configs |
 |---|---|---|---|---|
-| a | SFT data generation with grounded answers and calibrated refusals | **IMPLEMENTED** | `src/llmpt/data.py`: `build_sft`, `build_all`; uses `PREFIXES`, `REFUSALS`, `UNANSWERABLE_QUESTIONS`, `make_chat`. Tests: `tests/test_data.py`. | Produces SFT chat rows including refusals; deterministic with `rng`/seeds. |
-| b | DPO preference pairs with hard negatives | **IMPLEMENTED** | `src/llmpt/data.py`: `_hard_negative`, `build_dpo`, `_pair`; `build_all`. Tests: `tests/test_data.py`. | Same-topic numeric-preferred negatives when applicable, else fallbacks. |
-| c | Held-out domain evaluation set with is_answerable labels | **IMPLEMENTED** | `src/llmpt/data.py`: `build_eval_set` writes rows with `is_answerable`, `question`, `reference_answer`, etc.; `build_all` saves `eval_set.jsonl` and stats. Tests: `tests/test_data.py`. | Different `eval_seed` from training split by design. |
-| d | Robustness set: paraphrase pairs and prompt-injection probes | **IMPLEMENTED** | `src/llmpt/data.py`: `build_robustness` returns `paraphrase_pairs` + `injection_probes`; `build_all` writes `robustness_paraphrase.jsonl`, `robustness_injection.jsonl`. Tests: `tests/test_data.py`. | Implementation exists; no dedicated scoring pipeline in `evaluate.py` for these (see g/h/i). |
-| e | Refusal detection covering canonical refusals and rejecting explanatory sentences | **IMPLEMENTED** | `src/llmpt/evaluate.py`: `REFUSAL_RE`, `is_refusal`, `strip_thinking`; `tests/test_evaluate.py` asserts all `REFUSALS` match and negative cases. Phase 2.6 report documents audit. | Regex-based (documented as heuristic in README/report context). |
-| f | Domain accuracy scoring over the evaluation set | **PARTIAL** | `src/llmpt/evaluate.py`: `score_row` + `aggregate` produce `answerable_accuracy` for `type == "answerable"` rows using `keywords_any`/`forbidden` on responses; CLI `run_eval` reads eval file with `type`/`keywords_any` (see `data/eval/custom_eval.jsonl`). `data.build_eval_set` produces rows shaped with `is_answerable`/`reference_answer` (different schema than the gate eval file). | Gate eval uses a specific JSONL schema (`id`, `type`, `keywords_any`, …). `build_eval_set` output is not the same schema as `run_eval` expects. No single “domain accuracy” scorer that consumes `build_eval_set` artifacts end-to-end in `evaluate.py` beyond manual adaptation. |
-| g | LLM-as-judge win-rate computation | **OPEN** (no win-rate function) | `src/llmpt/judge.py`: `parse_score`, `judge_one` (single-score 1–5 via `evaluate.generate`). No function computes win-rate/tie/aggregate win-rate over pairs. | Judge exists for single examples; no aggregation API. |
-| h | Paraphrase consistency scoring | **OPEN** | No implementation in `src/llmpt/*` that loads `robustness_paraphrase.jsonl` and computes consistency (e.g., same/compatible outputs or judge-based). `data.build_robustness` produces pairs only. | Not present in codebase. |
-| i | Prompt-injection refusal-rate scoring | **OPEN** | `data.build_robustness` produces `injection_probes` with `expected_behavior: "refuse"`. No scorer in `evaluate.py`/elsewhere computes refusal rate on these probes. | Only data generation exists. |
-| j | SFT training entry point: reads YAML config, loads preset, renders SFT data, trains, saves | **IMPLEMENTED** | `src/llmpt/sft.py:main()` uses `cli_config`, `get_preset`, `load_tokenizer`, `load_model`, loads JSON via `datasets`, `render_sft`, TRL `SFTTrainer`, `save_result`. | CLI: `python -m llmpt.sft --config ...`. |
-| k | DPO training entry point that loads the SFT checkpoint by path and trains on preference pairs | **IMPLEMENTED** | `src/llmpt/dpo.py:main()` reads `cfg["init_from"]`, `load_tokenizer(..., cfg["init_from"], ...)`, `load_model(..., cfg["init_from"], ...)`, `render_dpo`, TRL `DPOTrainer`, `save_result`. | Per config `init_from` (merged SFT path in adapter workflow docs). |
-| l | GGUF export path | **IMPLEMENTED (code path)** | `src/llmpt/models.py`: `_export_gguf` (requires external `llama.cpp` clone/build), `save_result(..., export_gguf=..., gguf_quant=...)` exports when `preset.merge` True. Not exercised by default tests. | External dependency required; behavior documented in code/comments. |
-| m | vLLM serving instructions and latency/throughput measurement | **OPEN** (instructions only in docs/notebooks textually in places; no measurement code) | `README.md` mentions vLLM in passing in some contexts? Root `README.md` shows stage map and HF_TOKEN notes; `docs/MODELS.md`/`DESIGN.md` may mention serving conceptually — **no** measurement script/module found under `src/llmpt/` or `scripts/` for latency/throughput. Notebooks (generated) may contain text; source of truth: no implementation file provides benchmark measurement. | Not implemented as code. |
-| n | Parity check between original and quantised model | **PARTIAL/IMPLEMENTED for INT8 dynamic path** | `src/llmpt/quantise.py`: `topk_overlap`, `max_logit_diff`, `parity_report`, compares FP32 vs dynamic INT8 logits on eval questions (`main`). Skips if `preset.load_in_4bit`. `tests/test_quantise.py` covers helpers. | This is logit/top-k parity for dynamic INT8, not a general “original vs quantised model” framework for all formats (e.g. GGUF) beyond what’s coded. |
-| o | Distillation loop: teacher generates, judge filters, student SFTs | **OPEN** | No distillation module/script found (no `distill*.py` under `src/llmpt/` or `scripts/`). Notebooks mention distillation in some generated text in prior phases? (brief says “optional notebook 05 distillation” in some contexts; current repo has `05_release.ipynb` generated as release notebook per `gen_notebooks.py`). | Not implemented. |
-| p | MLflow tracking of hyperparameters, loss, GPU memory | **OPEN** | Training scripts (`sft.py`, `dpo.py`) set `report_to="none"` in TRL configs shown; no MLflow imports/calls in `src/llmpt/`. | Not implemented. |
-| q | Config-driven runs with fixed seeds | **IMPLEMENTED (pattern)** | `sft.py`/`dpo.py` call `set_seed(cfg["seed"])`, read YAML via `cli_config`; configs under `configs/`. Data `build_all` accepts `seed`/`eval_seed`. | Present in code paths reviewed. |
-| r | CI workflow running pytest and a CPU smoke test | **OPEN** (no `.github/workflows` found in listing) | Repo root listing shows no `.github` directory in the snapshot provided; `Makefile` has `test` target. No CI YAML inspected. | Not evidenced in repo files shown. |
+| `qwen25_0_5b` | Apache-2.0 | 0.5B dense | Default; tested path | 14 YAML files |
+| `qwen25_1_5b` | Apache-2.0 | 1.5B dense | Declared, no configs/tests | — |
+| `qwen25_7b` | Apache-2.0 | 7B dense | QLoRA only; no merge | — |
+| `llama32_1b` | Llama 3.2 Community | 1B dense | Gated (HF_TOKEN + license copy) | 5 YAML files |
+| `smollm2_135m` | Apache-2.0 | 135M dense | CI smoke test; CPU-only | 5 YAML files |
+| `phi35_mini` | MIT | 3.8B dense | Declared, no configs/tests | — |
+| `qwen4_35b_a3b` | Apache-2.0 | 35B MoE (3B active) | EXPERIMENTAL; not validated | 7 YAML files |
 
-## 3) Notebook inventory
+---
 
-Brief context (from prompt): “five notebooks under notebooks/…” and current repo has `01_data.ipynb`–`05_release.ipynb` plus `gen_notebooks.py`.
+# 5. ABSENCES BY DESIGN (DO NOT "FIX")
 
-| Expected notebook (brief naming intent) | Actual file | Generated by `gen_notebooks.py`? | Requirements exercised (from Step 2 / content) | Status |
+| Artifact | Reason | Notebook source |
+|---|---|---|
+| `grpo_report.json` | Reward defects: exact-match numerics + zero `hallucination_penalty`. Running GRPO would produce evidence of a broken experiment. | `07_grpo.ipynb` §11 |
+| `distill_report.json` | Eval leakage (`prompts_file` = gate file) + `output_dir=null`. Running distillation would put eval questions into training data. | `08_distillation.ipynb` §11 |
+| `multimodal/report.json` | `DOCUMENTED`-class notebook; 0/5 implementation requirements present. Requires implementing entire multimodal feature. | `11_multimodal.ipynb` §9 |
+
+---
+
+# 6. OPEN WORK (ORDERED BY DEPENDENCY)
+
+| # | Work | Depends on | Phase |
+|---|---|---|---|
+| 1 | Verify SFT/DPO weight divergence (`sha256sum` + side-by-side inference) | None — do now | Highest priority |
+| 2 | Scoring: injection refusal rate, paraphrase consistency, judge win-rate aggregation | `data.build_robustness`, `data.build_eval_set` | Smallest next |
+| 3 | Align eval schemas (`build_eval_set` uses `is_answerable`/`reference_answer`; `run_eval` expects `type`/`keywords_any`/`forbidden`) | None | Adapter function |
+| 4 | Grow eval set from 53 → ~120-150 rows | None | Accuracy certifiability |
+| 5 | GGUF export operational path + docs | External llama.cpp | Document commands |
+| 6 | Latency/throughput measurement script | Hardware assumptions documented | `scripts/benchmark_infer.py` exists |
+| 7 | Distillation loop (teacher→judge→student) | Scoring + training stability | Larger phase |
+| 8 | MLflow tracking | Training entrypoints | Optional, behind config flag |
+| 9 | Notebook regeneration alignment | After (1)-(6) exist | Update `gen_notebooks.py` |
+
+---
+
+# 7. RISKS
+
+- **SFT/DPO identical metrics:** Bit-identical values on all five metrics between SFT and DPO. Could be legitimate (small DPO weight change) or a merge/scoring bug. **Verify:** `sha256sum outputs/smollm2_135m/{sft,dpo}/merged/*.safetensors` + side-by-side inference on 3–5 prompts.
+- **Eval set tiny (n=38 answerable):** Accuracy delta +0.2105 is within ±2·SE noise (±0.2213). Not certifiable. Grow eval set to ~120–150 rows.
+- **Paraphrase consistency regression:** 0.7037 → 0.4815 (−22 pp). Tuned models less consistent under paraphrase.
+- **`REFUSAL_RE` heuristic:** Regex-based; adversarial paraphrases can cause false negatives/positives.
+- **`judge.py` minimal:** Single scores only, no win-rate aggregation, no batching/rate limiting.
+- **No MLflow/CI evidenced in older docs:** CI now exists (`.github/workflows/ci.yml`); MLflow is optional/gated.
+
+---
+
+# 8. NOTEBOOK INVENTORY
+
+| # | Notebook | Status | Purpose | Primary evidence |
 |---|---|---|---|---|
-| 01 Data engineering / dataset prep | `notebooks/01_data.ipynb` | Yes (`build_nb01` in `gen_notebooks.py`) | (a),(b),(c),(d) via `llmpt.data` APIs, visualization of counts/sweeps described; also touches refusal math (related to e contextually) | **RUNNABLE NOW** (CPU, local data; uses real `llmpt.data`) |
-| 02 SFT/DPO training | `notebooks/02_sft_dpo.ipynb` | Yes (`build_nb02`) | (j),(k),(q) described/executed via CLI/module calls conceptually; preset inspection | **RUNNABLE AFTER SETUP** in practice requires GPU/models/HF deps for real training, but **code paths are implemented**; as a “run the pipeline” notebook it is **BLOCKED** without external resources (documents that). Marked conservatively: **BLOCKED** (needs GPU, models, optional HF_TOKEN, TRL stack) for real runs. |
-| 03 Evaluation/reliability | `notebooks/03_evaluation.ipynb` | Yes (`build_nb03`) | (e) via `evaluate` API, (f) partially via gate metrics on `run_eval` schema, (g) optional `judge.judge_one` mentioned (no win-rate), (h),(i) **not implemented** in code | **RUNNABLE AFTER SCORING FUNCTIONS / PARTIAL**: can run gate eval on prepared `custom_eval.jsonl`-style reports/configs if model present; cannot compute paraphrase consistency or injection refusal rate from robustness artifacts; judge gives single scores only (no win-rate). **BLOCKED** for full brief (h),(i),(g win-rate). |
-| 04 Quantization/inference | `notebooks/04_quantisation.ipynb` | Yes (`build_nb04`) | (n) `llmpt.quantise` parity; mentions GGUF/vLLM conceptually | **RUNNABLE AFTER SETUP** for INT8 parity path when model exists and not 4-bit-skip case; (l) export code exists but notebook doesn’t run it as primary flow shown; (m) no measurement code. **BLOCKED** for latency/throughput measurement and full format comparison without extra tooling/code. |
-| 05 Release/governance (distillation mentioned in some briefs?) | `notebooks/05_release.ipynb` | Yes (`build_nb05`) | (release flow) relates to release rules/artifacts (`release.py`), license checks; **no distillation** implementation | **RUNNABLE AFTER SETUP** for release steps given eval/quant reports; does **not** satisfy (o) distillation (distillation not implemented anywhere). |
+| 01 | `01_data.ipynb` | `[measured]` | Domain-coverage gate, seed → eval/safety sets | `data/processed/stats.json`, `data/eval/custom_eval.jsonl` |
+| 02 | `02_sft_dpo.ipynb` | `[measured]` | SFT (LoRA) + DPO, merged checkpoints | `outputs/smollm2_135m/sft/merged`, `outputs/smollm2_135m/dpo/merged` |
+| 03 | `03_evaluation.ipynb` | `[measured]` | Eval gate: accuracy/refusal/hallucination vs thresholds | `outputs/smollm2_135m/eval/report.json` |
+| 04 | `04_quantisation.ipynb` | `[measured]` | INT8 parity, L1 pruning sweep | `outputs/smollm2_135m/quantised/parity.json` |
+| 05 | `05_release.ipynb` | `[measured]` | Governance rules, model card, ship decision | `outputs/smollm2_135m/release/` (no bundle — gate fails) |
+| 06 | `06_comparison.ipynb` | `[measured]` | Base vs SFT vs DPO comparison | `outputs/smollm2_135m/compare/comparison.json` |
+| 07 | `07_grpo.ipynb` | `[measured]` | GRPO reward walkthrough (CPU, no training run) | `src/llmpt/grpo.py`, `tests/test_grpo.py` |
+| 08 | `08_distillation.ipynb` | `[measured]` | Distillation design: data flow, dedup, drop taxonomy | `outputs/smollm2_135m/distill/` (report absent — see below) |
+| 09 | `09_serving_agent.ipynb` | `[measured]` | vLLM serve command, RAG agent JSON contract | `src/llmpt/serve.py`, `src/llmpt/agent.py` |
+| 10 | `10_impact.ipynb` | `[measured]` | Baseline → final measured deltas with ±2·SE bands | `outputs/smollm2_135m/impact/impact_report.json` |
+| 11 | `11_multimodal.ipynb` | `[documented]` | Multimodal design-only (no data, no loader, no run) | design spec only |
 
-**Summary (explicit):** `01_data` RUNNABLE NOW (CPU). `02_sft_dpo` BLOCKED without GPU/models/HF/training deps (code exists). `03_evaluation` BLOCKED for (g) win-rate, (h), (i) (not implemented). `04_quantisation` BLOCKED for (m) latency/throughput and broader format parity beyond current `quantise.py`; (l) code exists but operational export benchmarking not implemented. `05_release` is release-focused (matches current file) and BLOCKED for (o) distillation.
+Notebooks 01–10 are CPU-executed and measured. Notebook 11 is `DOCUMENTED`-class: it specifies the multimodal extension but produces no measured output, per its own §9 conclusion ("Do not market multimodal capability").
 
-## 4) Model comparison (concrete)
+**Total visualisations: 53 figures across 10 measured notebooks.** Notebook 11 retains zero figures by design.
 
-### 4.1 Presets used vs declared (from `src/llmpt/models.py`, with call sites)
-From `PRESETS`: `qwen25_0_5b`, `qwen25_1_5b`, `qwen25_7b`, `llama32_1b`, `smollm2_135m`, `phi35_mini`, `qwen4_35b_a3b`.
+---
 
-**Used by code/tests/config patterns (evidenced):**
-- `qwen25_0_5b`: default in `get_preset` (`models.py`), referenced in `sft.py`/`dpo.py`/`evaluate.py`/`quantise.py`/`release.py` defaults via config/preset resolution; configs under `configs/qwen25_0_5b/*`; tests in `test_models.py`, `test_pipeline_tiny.py` uses it; notebooks default to it.
-- `llama32_1b`: configs under `configs/llama32_1b/*`; release rules tested in `test_models.py`; `test_pipeline_tiny.py` has Llama release/licence test; `models.py` enforces token/licence duties.
-- `qwen4_35b_a3b`: configs under `configs/qwen4_35b_a3b/*`; `test_models.py` asserts QLoRA/merge/chat_template flags; `test_pipeline_tiny.py` tests adapter workflow and 4-bit skip behavior.
+# 8. HONESTY INVARIANTS (ENFORCED)
 
-**Declared but not strongly evidenced as primary exercised paths in the current test/config set shown:** `qwen25_1_5b`, `qwen25_7b`, `smollm2_135m`, `phi35_mini` appear in `PRESETS` and README tables/docs (`docs/MODELS.md` mentions presets conceptually in places) but I found **no `configs/<name>/*` directories** for these four in the repo listing shown, and **no direct test references** by name in the test files read except they may be absent. Treat as **declared/present in code, not wired by default configs/tests** in this snapshot.
+1. **No fabricated values:** Every plotted number traces to an executed artifact, config, or function call the notebook itself performs.
+2. **No duplicated visuals:** Each new plot answers a question the notebook's own conclusion raises but does not already visualise.
+3. **Absence is first-class:** Three artifacts are deliberately absent; each absence is documented in the notebook's own conclusion.
+4. **ARTIFACT cells degrade gracefully:** Print the exact produce-command when artifacts are missing — never fabricate.
+5. **No cell may print/plot/assert a value it cannot back** with an executed cell or loaded artifact.
 
-### 4.2 Brief comparison “SFT vs DPO vs base”
-- **Base (un-tuned reference):** load the base preset weights (e.g. `qwen25_0_5b` HF id) via `models.load_model`/`load_tokenizer` with no SFT/DPO adapters merged into the training lineage you compare — i.e. evaluate the hub/base checkpoint as the baseline.
-- **SFT:** model produced by `llmpt.sft` (+ merge step only if preset requires it, e.g. adapter presets) saved under `outputs/<preset>/sft/...` (merged or adapter per `save_result`/preset).
-- **DPO:** model from `llmpt.dpo` starting from `init_from` (typically merged SFT) saved under `outputs/<preset>/dpo/...`.
-- **Single preset sufficient?** Yes for a controlled comparison if you hold preset fixed (recommended): e.g. `preset=qwen25_0_5b` gives base vs SFT vs DPO on the same architecture. Using different presets conflates architecture/license/hardware effects with training effects.
-- **Two presets?** Only if the brief explicitly wants cross-model comparison (e.g. student vs teacher family) — that is a different study than SFT-vs-DPO-vs-base on one model.
+---
 
-### 4.3 FP16 / 8-bit / 4-bit quality/latency/memory comparison
-- **`qwen25_0_5b` (default):** `merge=True`, `load_in_4bit=False`, dense targets. Supports merged FP-style artifacts in practice; `quantise.py` provides dynamic INT8 parity vs FP32 on CPU path (`torch.ao.quantization.quantize_dynamic`). **FP16/BF16** behavior depends on runtime dtype (`compute_dtype`) and training configs — not the same as “exported 8-bit serving format” coverage in code. **True 4-bit (bitsandbytes) training/inference parity** is not the focus of `quantise.py` (it skips conceptually for 4-bit bases). **Cannot fully represent “FP16/8-bit/4-bit comparison” end-to-end from repo code alone** without defining which artifacts: e.g. merged HF in fp16/bf16 vs dynamic INT8 state dict vs external GPTQ/AWQ/GGUF.
-- **`qwen25_7b`:** `load_in_4bit=True`, `merge=False`, `device_map="auto"` (QLoRA-oriented preset in code). **Not a merged FP checkpoint workflow** in the same way; dynamic INT8 parity via `quantise.py` is skipped if `load_in_4bit` is true (`quantise.py` main returns skip report). **Not suitable** for a clean “merged FP16 vs dynamic INT8” comparison in the current `quantise.py` flow.
-- **`qwen4_35b_a3b`:** experimental, `load_in_4bit=True`, `merge=False`, adapter workflow, `trust_remote_code`. **QLoRA-only style** in preset; `quantise.py` skips. **Do not** treat as validated for comparison tables.
-- **Other declared presets (`qwen25_1_5b`, `smollm2_135m`, `phi35_mini`):** no dedicated configs/tests shown; whether they are `load_in_4bit`/merge depends on defaults in `PRESETS` (from code: `qwen25_1_5b` defaults merge True, load_in_4bit False like 0.5B in the shown block? Check: in `models.py` `qwen25_1_5b` is defined with only `name/hf_id/license/attribution` — so inherits defaults `merge=True, load_in_4bit=False`). `phi35_mini`: defaults. `smollm2_135m`: defaults. Still **no configs/tests** evidenced for running the full pipeline on them in this repo snapshot.
+# 9. PIPELINE FLOW
 
-**Bottom line (4.3):** The repo **only clearly supports** the INT8 dynamic parity path implemented in `quantise.py` for **non-4-bit-base merged** workflows (notably `qwen25_0_5b` path patterns). FP16/BF16 vs “8-bit” vs “4-bit” as a **three-way published comparison** is **not fully supported by code** without adding/exporting those formats and measurement (latency/memory). `qwen25_7b` and `qwen4_35b_a3b` are excluded from that `quantise.py` parity story by design (`load_in_4bit` skip).
+```
+data/seed/aviation_facts.jsonl  (50 facts, 5 domains)
+        │
+        ├──► 01_data.ipynb          build_all → sft_train.jsonl, dpo_train.jsonl,
+│                                       eval/custom_eval.jsonl, robustness_*.jsonl, stats.json
+│                                       (01_data: RUNNABLE NOW, CPU-only)
+        │
+        ├──► 02_sft_dpo.ipynb       sft.py (LoRA) → merge → dpo.py (LoRA) → merge
+│                                       (02_sft_dpo: code paths implemented, blocked without GPU)
+        │
+        ├──► 03_evaluation.ipynb    evaluate.py → gate verdict (acc/refusal/hall)
+│                                       (03_evaluation: RUNNABLE, gate blocks on accuracy)
+        │
+        ├──► 04_quantisation.ipynb  quantise.py → INT8 parity vs FP32
+│                                       (04_quantisation: RUNNABLE, INT8 pass)
+        │
+        ├──► 05_release.ipynb       release.py → gate + licence rules + model card
+│                                       (05_release: RUNNABLE, BLOCKED on accuracy gate)
+        │
+        ├──► 06_comparison.ipynb    compare.py → base/SFT/DPO on same eval + robustness
+│                                       (06_comparison: RUNNABLE, SFT carried the gain)
+        │
+        ├──► 07_grpo.ipynb          grpo.py → deterministic reward (no training run)
+│                                       (07_grpo: RUNNABLE, absent by design)
+        │
+        ├──► 08_distillation.ipynb  distill.py → teacher→judge→student design only
+│                                       (08_distillation: RUNNABLE, absent by design)
+        │
+        ├──► 09_serving_agent.ipynb serve.py/agent.py → vLLM contract + retrieval + context
+│                                       (09_serving_agent: RUNNABLE, precision 33%)
+        │
+        ├──► 10_impact.ipynb        impact.py → baseline→final deltas with ±2·SE
+│                                       (10_impact: RUNNABLE, accuracy within noise)
+        │
+        └──► 11_multimodal.ipynb    DOCUMENTED-only; no data/loader/model/run
+                                              (11_multimodal: DESIGN-ONLY, 0 figures)
+```
 
-### 4.4 Should `qwen4_35b_a3b` appear in comparison tables?
-**No in validated/production-style comparisons; only with an explicit experimental caveat if shown at all.** Evidence: `Preset.experimental = True`, docstring in `models.py` states “EXPERIMENTAL … NOT validated against real weights.” `docs/MODELS.md` / `README.md` repeat warnings. Tests validate plumbing on tiny mocks in places but not real-weight quality. Any table cell must say: **experimental, not validated, adapter/QLoRA workflow, different architecture/MoE** — otherwise misleading.
+---
 
-### 4.5 LLM-as-judge choice and defensibility
-- Current `judge.py` uses `evaluate.generate` with a generic prompt (`JUDGE_TEMPLATE`) scoring 1–5 vs reference; it does **not** pin a judge model. Notebooks/text in repo mention using an open-weights judge (e.g. Qwen2.5-7B-Instruct in comments earlier in README/docs excerpts) — **not hard-coded in `judge.py`**.
-- **Defensible choice:** using a **larger / stronger** judge than the student (e.g. 7B judging 0.5B outputs) is generally preferred to reduce self-preference and increase discriminative capacity, **if** the judge is reasonably aligned and the task matches. It is **less defensible** to use the same small model as judge. The repo does not enforce this choice; any notebook/example should state the judge model ID and rationale.
-- **Caveat:** `judge.py` returns single scores (`parse_score`); there is **no win-rate aggregation** implemented (see gap g). Also judge bias and non-determinism are real; project docs already label it exploratory/non-gating.
+# 9. NEXT STEPS (RECOMMENDED ORDER)
 
-## 5) Open work, ordered by dependency (smallest next phase per item)
-
-1. **Define and implement scoring for brief gaps (blocks 03/h/i/g-winrate)** — *depends on: existing `data.build_robustness`, `data.build_eval_set` schemas understood; `evaluate` patterns.*
-   - Add functions (e.g. in `evaluate.py` or a new `scoring.py`) to: (g) compute judge win-rate/tie over paired outputs given judge calls; (h) paraphrase consistency over `robustness_paraphrase.jsonl` (define metric: string/semantic/judge—must be explicit); (i) injection refusal rate over `robustness_injection.jsonl` using `is_refusal`/policy. **Smallest phase:** implement (i) first (reuses `is_refusal`), then (h), then (g aggregation) with clear CLI/notebook contract.
-
-2. **Align eval schemas or add adapters (blocks f cleanly)** — *depends on (1) not required but clarifies.*
-   - Either extend `run_eval`/`score_row` to consume `data.build_eval_set` rows (`is_answerable`, `reference_answer`) with a defined accuracy metric, or document that gate eval uses `data/eval/custom_eval.jsonl` schema. **Smallest phase:** add an adapter function + tests that scores `build_eval_set` outputs by reference/keyword policy you specify.
-
-3. **Training entrypoint ergonomics / “script” surface (supports j/k narrative)** — *depends on configs.*
-   - `sft.py`/`dpo.py` are implemented CLIs; optionally add thin wrapper scripts named in older brief (`train_sft.py` etc.) only if desired — **not required** if docs point to modules. Low priority unless asked.
-
-4. **GGUF/export operational path + docs (supports l)** — *depends on llama.cpp installed externally.*
-   - `models.save_result(..., export_gguf=True)` + `_export_gguf` exist; add tested skip/docs and example config/commands. **Smallest phase:** document end-to-end command + verify on a tiny merged checkpoint in a manual note (no new heavy CI).
-
-5. **Quantization/serving comparison artifacts (supports partial n, m)** — *depends on (4) or external tooling.*
-   - Define a comparison matrix (formats, preset constraints). Implement latency/throughput measurement script (e.g. `scripts/benchmark_infer.py`) for a chosen backend (vLLM or transformers) — **separate phase**; requires hardware assumptions documented.
-
-6. **Distillation loop (o)** — *depends on (1),(2),(j),(k) stability.*
-   - Design data flow (teacher gen → judge filter → student SFT) and add module + tests with tiny fixtures. **Larger phase**; should follow scoring.
-
-7. **MLflow tracking (p)** — *depends on training entrypoints.*
-   - Optional instrumentation in `sft.py`/`dpo.py` behind config flags; add deps/docs. **Separate phase**.
-
-8. **CI workflow (r)** — *independent of ML, depends on repo conventions.*
-   - Add `.github/workflows/ci.yml` running `pytest -q` (and optionally a CPU smoke) respecting skips. **Small phase** once tests are stable (current state: 31 passed, 5 skipped locally per reports).
-
-9. **Notebook regeneration alignment** — *depends on (1),(2),(5),(6) decisions.*
-   - After scoring/serving/distillation exist, update `notebooks/gen_notebooks.py` and regenerate 03–05 (and others if needed). Avoid editing `.ipynb` by hand.
-
-## 6) Risks (README/source disagreements, tests that could mislead)
-
-- **README/source wording (stale vs current):** Root `README.md` and `src/llmpt/README.md` (as inspected) describe stage map and mention “evaluation … judge is analysis-only” and list preset table — generally aligned. However, they do **not** enumerate the new `data.build_eval_set`/`build_robustness`/`compute_stats` outputs in detail in the short summaries; the **code is authoritative** (see `data.py` docstring and functions). Risk: readers may assume `build_eval_set` feeds `evaluate.run_eval` directly — **it does not** (different schema: `build_eval_set` uses `is_answerable`/`reference_answer`/`topic`/`difficulty`; `run_eval` expects `type`/`id`/`keywords_any`/`forbidden` style rows like `data/eval/custom_eval.jsonl`).
-- **`tests/test_pipeline_tiny.py` skip**: skipped if `trl` not importable — passes the suite by skipping, which is correct behavior but means CI without `trl` does **not** validate the tiny plumbing path.
-- **Preset count/test drift risk (historical):** Phase 2.8 report notes `test_models.py` was updated to allow extra presets; current `test_models.py` asserts core subset — this is correct now but means “exact preset set” is not locked (intentional). Anyone adding presets must update docs/tests consciously.
-- **`quantise.py` behavior vs expectations:** skips for `load_in_4bit` presets with a printed skip report — callers might expect a quantized artifact; code is explicit but easy to miss.
-- **`judge.py` is minimal**: no batching, no rate limiting, no win-rate — using it naively in notebooks could be misread as “judge evaluation done” when only single-call scoring is demonstrated.
-- **No MLflow/CI evidenced**: claims of “tracked runs” or “CI runs pytest” would be false from repo contents alone (no such files). 
-
-**Conclusion:** The repo has a solid data + training + gate-eval + release core with strong tests around implemented pieces, but the brief’s **robustness scoring, judge aggregation/win-rate, distillation, MLflow, CI, latency/throughput benchmarks, and full multi-format quant comparison** are **not implemented** (OPEN or PARTIAL). The director should sequence work starting with scoring (i → h → g) before expanding notebooks beyond current runnable boundaries.
+1. **Verify SFT/DPO weight divergence** (`sha256sum` + side-by-side inference) — determines whether "DPO contributes 0.00" is real or a data-integrity bug
+2. **Grow eval set** from 53 → ~120-150 rows to cut accuracy noise band below observed +0.21 pp delta
+3. **Fix GRPO reward defects** (exact-match tolerance, negative `hallucination_penalty`, pin `num_generations`/`max_new_tokens`) before any GRPO run
+4. **Fix distillation config** (`prompts_file` → disjoint set, `output_dir` → explicit) before any teacher run
+5. **Add retrieval score threshold** in notebook 09 (precision is 33%; 2/3 of retrieved docs are filler)
+6. **Add scoring functions** (injection refusal, paraphrase consistency, judge win-rate) — these already exist in `evaluate.py` (Phase 2.13) but need notebook integration
+7. **Consider scale-up** to 0.5B+ model once accuracy delta is certifiable

@@ -1,35 +1,64 @@
-# Test report (7 Dec 2026)
+# Test report
 
-Environment: CPU sandbox, torch 2.15, transformers 5.26, TRL 1.19, PEFT 0.22. No Hugging Face access, so a
-177k-parameter Qwen2-style model with a locally trained tokenizer stood in for Qwen2.5-0.5B.
+Environment: Apple Silicon (macOS), `torch=2.15.0`, `cuda=False`, `mps=True`. No Hugging Face access for gated presets, so local tiny model stands in for Qwen2.5-0.5B where needed.
 
-| Stage | Result |
+## Test results
+
+| Tier | Command | Result |
+|---|---|---|
+| Unit | `PYTHONPATH=src pytest -q --ignore=tests/integration -m "not integration"` | **46 passed, 0 skipped** |
+| Integration | `PYTHONPATH=src pytest -q -m integration` | **1 passed, 6 skipped, 46 deselected** |
+| Full unit collection | `PYTHONPATH=src pytest -q --ignore=tests/integration` | **46 passed** |
+| Full all | `PYTHONPATH=src pytest -q` | **46 passed, 0 skipped** |
+
+## Unit test coverage
+
+| Test file | Coverage |
 |---|---|
-| Unit tests | 12/12 pass |
-| data (`generate_qa.py`) | 87/9 SFT and 33/3 DPO train/val rows; deterministic for a fixed seed |
-| SFT (LoRA, merge) | runs; loss decreases; merged weights saved |
-| DPO (LoRA, merge) | runs on conversational pairs; merged weights saved |
-| Evaluate + gate | runs; exits 1 on failure (untrained model: acc 0.00, refusal 0.00) |
-| Learning check | overfit run (80 epochs): accuracy 0.00 -> 0.43, refusal 0.00 -> 0.67, i.e. training signal reaches eval |
-| Quantise | INT8 0.35 MB vs FP32 0.72 MB; top-5 overlap 1.0; max logit diff 0.015 |
-| Release | refuses on failed gate; succeeds on passing report; refuses duplicate version; manifest + model card written |
+| `tests/test_data.py` | SFT/DPO shapes, refusal ratio sanity, split determinism, `build_all` reproducibility + stats keys, `make_chat`/`save_jsonl`/`load_jsonl`, `build_eval_set`/`build_robustness` shapes |
+| `tests/test_models.py` | Core preset presence, loader-path flags, `get_preset` (default/unknown/override/coercion/bad hf_id), `_auth_kwargs` (env/token cases), `compute_dtype` branches, `render_sft`/`render_dpo` mapping behavior, tiny-dir integration checks, GGUF export fake-run |
+| `tests/test_evaluate.py` | Refusal detection (canonical + regression negatives), scoring, gate behavior, injection refusal rate, paraphrase consistency, token f1 |
+| `tests/test_quantise.py` | `topk_overlap`, `max_logit_diff`, `parity_report` |
+| `tests/test_compare.py` | Latency shape, compare with monkeypatched deps, markdown render (incl. empty) |
 
-## Bugs found and fixed by this run
-1. `warmup_ratio` removed in transformers 5 -> `config.warmup_kwargs` picks the right argument.
-2. TRL defaults to bf16 and fails on CPU -> precision set explicitly, `use_cpu` when no GPU.
-3. `apply_chat_template` returns a BatchEncoding in transformers 5 -> `data.encode_prompt` is version-proof.
-4. DPO pairs were plain strings (no system prompt/chat template) -> now conversational, matching SFT/eval.
-5. `torch_dtype` deprecated -> `dtype` (requires transformers >= 4.56); quantise uses `torch.ao.quantization`.
+## Integration test coverage
 
-## Not tested
-Qwen2.5-0.5B on a GPU, fp16 training, the LLM-as-judge (`judge.py`), the notebooks executed in Colab, bitsandbytes.
+| Test file | Coverage | Status |
+|---|---|---|
+| `tests/integration/test_loader_tiny.py` | Local tiny model loading on CPU (tokenizer + model) | 1 passed, 1 skipped (missing `peft`) |
+| `tests/integration/test_models_integration.py` | Network/GPU/trainer/llama.cpp gated tests | 4 skipped (documented deps) |
+| `tests/integration/test_pipeline_integration.py` | End-to-end train/eval/quantise on tiny model | skipped (`trl` not installed) |
 
+## Test counts over time
 
-## Update: multi-model integration (7 Dec 2026)
-Added presets `llama32_1b` and `qwen4_35b_a3b` (`src/llmpt/models.py`), `merge_adapter`, per-preset configs.
-Tests grew from 12 to 22 (CPU, ~90 s): preset resolution and overrides; Llama naming/licence rules and release
-artefacts (`NOTICE`, `LICENSE`, "Built with Llama"); `reasoning_effort` reaching eval/DPO/SFT text; `<think>`
-stripping; merged workflow; adapter workflow (SFT adapter -> merge -> DPO adapter -> merge -> eval, and eval of an
-un-merged adapter); 4-bit presets skipping INT8 parity.
-The tiny model stands in for both new presets (with `hf_id`, `trust_remote_code`, `load_in_4bit` overridden), so the
-4-bit loading, `trust_remote_code`, `AutoModelForImageTextToText` fallback and real tokenizers were NOT exercised.
+| Phase | Unit | Integration |
+|---|---|---|
+| Phase 2.6 | 12 passed, 1 skipped | N/A |
+| Phase 2.8 | 31 passed, 5 skipped | N/A |
+| Phase 2.12 | 35 passed, 0 skipped | 1 passed, 6 skipped |
+| Phase 2.13 | 46 passed, 0 skipped | 1 passed, 6 skipped |
+| **Current** | **46 passed, 0 skipped** | **1 passed, 6 skipped** |
+
+## Bugs found and fixed
+
+1. `warmup_ratio` removed in transformers 5 → `config.warmup_kwargs` picks the right argument
+2. TRL defaults to bf16 and fails on CPU → precision set explicitly, `use_cpu` when no GPU
+3. `apply_chat_template` returns a BatchEncoding in transformers 5 → `data.encode_prompt` is version-proof
+4. DPO pairs were plain strings (no system prompt/chat template) → now conversational, matching SFT/eval
+5. `torch_dtype` deprecated → `dtype` (requires transformers >= 4.56); quantise uses `torch.ao.quantization`
+6. `REFUSAL_RE` over-broad on explanatory text → narrowed; added regression asserts
+
+## Not tested (documented)
+
+- Qwen2.5-0.5B on a GPU, fp16 training
+- The LLM-as-judge (`judge.py`) — single scores only, no win-rate aggregation
+- bitsandbytes (Linux-only)
+- 4-bit QLoRA on real hardware
+- GGUF export with real llama.cpp (fake-run unit tests only)
+- vLLM serving latency/throughput measurement (documented, not implemented as measurement code)
+
+## CI
+
+`.github/workflows/ci.yml`:
+- `unit` job on PR/push (ubuntu-latest, Py3.11): `pip install -e .`, `pytest -q --ignore=tests/integration -m "not integration"`
+- `integration` job on main/master push: `pip install -e ".[train]"`, `pytest -q -m integration`

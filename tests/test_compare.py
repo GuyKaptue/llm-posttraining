@@ -25,7 +25,7 @@ def test_measure_latency_shape(monkeypatch):
 
 
 def test_compare_two_checkpoints(monkeypatch):
-    monkeypatch.setattr(compare, "load_tokenizer", lambda p, path: _FakeTok())
+    monkeypatch.setattr(compare, "load_tokenizer", lambda *a, **kw: _FakeTok())
     monkeypatch.setattr(compare, "load_model", lambda p, path, prefer_bf16=True: _FakeModel())
     monkeypatch.setattr(compare, "run_eval", lambda *a, **k: [{"id": "x", "type": "answerable"}])
     monkeypatch.setattr(compare, "aggregate", lambda scores: {"answerable_accuracy": 1.0, "refusal_rate": 0.0, "hallucination_rate": 0.0})

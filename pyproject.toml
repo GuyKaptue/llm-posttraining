@@ -3,6 +3,23 @@ name = "llmpt"
 version = "0.1.0"
 description = "Reproducible LLM post-training pipeline: SFT -> DPO -> eval gate -> quantise -> release"
 requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    "transformers>=4.56",
+    "datasets>=2.20",
+    "accelerate>=0.33",
+    "peft>=0.12",
+    "trl>=0.11",
+    "bitsandbytes>=0.43; platform_system == 'Linux'",
+    "huggingface_hub>=0.24",
+    "tokenizers>=0.19",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "optimum[onnxruntime]>=1.21",
+    "onnxruntime>=1.18",
+    "pytest>=8.0",
+    "requests>=2.31",
+]
 
 [project.optional-dependencies]
 dev = [
